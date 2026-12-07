@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ruang suara murid — al-khairiyah 2 siang</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f4f7fb;
+      color: #1e293b;
+    }
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .card-hover {
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 28px -10px rgba(30, 58, 138, 0.14);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-blue-600 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Custom Delete Confirmation Modal -->
+  <div id="deleteModal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 animate-pop-in">
+      <div class="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-xl mb-3">
+        🗑️
+      </div>
+      <h3 class="font-bold text-base text-slate-900 mb-1 lowercase">hapus surat ini?</h3>
+      <p class="text-xs text-slate-500 mb-5 leading-relaxed lowercase">
+        surat yang dihapus akan hilang dari papan dan tidak bisa dikembalikan. yakin ingin menghapus surat ini?
+      </p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeDeleteModal()"
+          class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer lowercase">
+          batal
+        </button>
+        <button type="button" id="confirmDeleteBtn"
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-xs cursor-pointer lowercase">
+          ya, hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Active Banner (Hanya muncul saat admin terverifikasi) -->
+  <div id="adminBanner" class="hidden bg-slate-900 text-white text-xs py-2.5 px-4 border-b border-slate-800">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 lowercase">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span>mode admin aktif — kamu bisa memberi <strong>✓ jawaban resmi admin</strong> & menghapus surat</span>
+      </div>
+      <button type="button" onclick="logoutAdmin()"
+        class="text-emerald-300 hover:text-white underline font-medium cursor-pointer lowercase">
+        keluar mode admin
+      </button>
+    </div>
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="glass-nav sticky top-0 z-30 border-b border-slate-200/80">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center font-bold text-lg shadow-sm shadow-blue-600/20 shrink-0">
+          ✦
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg text-slate-900 tracking-tight leading-none lowercase">
+            ruang suara murid
+          </h1>
+          <div class="flex items-center gap-2 mt-1">
+            <p class="text-xs text-blue-600 font-semibold lowercase">
+              al-khairiyah 2 siang
+            </p>
+            <span id="syncStatusBadge" class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 lowercase">
+              <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <span id="syncText">menghubungkan...</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Tombol Akses Admin Tersembunyi / Samar (Tanpa petunjuk kata sandi) -->
+        <button type="button" id="adminToggleBtn" onclick="handleAdminClick()" aria-label="akses admin"
+          class="w-9 h-9 rounded-xl bg-transparent hover:bg-slate-100 text-slate-300 hover:text-slate-500 transition flex items-center justify-center cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </button>
+
+        <!-- Tombol Kirim Surat -->
+        <button type="button" onclick="togglePostModal(true)"
+          class="bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold px-3.5 sm:px-4 py-2 rounded-xl shadow-sm shadow-blue-600/20 transition flex items-center gap-1.5 cursor-pointer lowercase">
+          <span>+ kirim surat</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+    <!-- Banner Sambutan Biru Lembut -->
+    <section class="bg-gradient-to-r from-blue-600 via-blue-500 to-sky-500 rounded-2xl p-6 sm:p-7 text-white mb-5 shadow-md shadow-blue-600/10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+      <div class="max-w-xl">
+        <span class="inline-block text-xs font-semibold bg-white/20 backdrop-blur-xs px-3 py-1 rounded-full mb-2.5 lowercase">
+          al-khairiyah 2 siang • papan aspirasi & menfess
+        </span>
+        <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug lowercase">
+          punya ide buat sekolah atau mau kirim menfess?
+        </h2>
+        <p class="text-blue-50 text-xs sm:text-sm mt-1.5 leading-relaxed lowercase">
+          tulis saran kegiatan, ide kelas, curhat belajar, atau salam hangat. setiap surat muncul bersama dan bisa ditanggapi admin.
+        </p>
+      </div>
+      <button type="button" onclick="togglePostModal(true)"
+        class="bg-white text-blue-700 hover:bg-blue-50 active:scale-[0.98] font-bold text-sm px-5 py-3 rounded-xl shadow-sm transition shrink-0 cursor-pointer lowercase self-start sm:self-center">
+        tulis surat →
+      </button>
+    </section>
+
+    <!-- Aturan Sopan Santun Singkat -->
+    <section class="bg-white/90 border border-blue-100 rounded-2xl px-4 py-3 mb-6 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 lowercase">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span class="font-bold text-blue-700">📌 aturan ruang suara:</span>
+        <span>• pakai bahasa yang sopan & santun</span>
+        <span>• dilarang bully, sara, atau menjelekkan orang lain</span>
+        <span>• jangan menyebarkan data pribadi</span>
+      </div>
+      <span class="text-[11px] text-slate-400">surat melanggar aturan dapat dihapus admin</span>
+    </section>
+
+    <!-- Filter Kategori & Pencarian Real-Time -->
+    <section class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mb-6">
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar" id="filterButtons">
+        <button type="button" data-filter="all"
+          class="filter-btn active shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 text-white shadow-xs transition cursor-pointer lowercase">
+          semua (<span id="countAll">0</span>)
+        </button>
+        <button type="button" data-filter="menfess"
+          class="filter-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition cursor-pointer lowercase">
+          💌 menfess (<span id="countMenfess">0</span>)
+        </button>
+        <button type="button" data-filter="ide"
+          class="filter-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition cursor-pointer lowercase">
+          💡 ide sekolah (<span id="countIde">0</span>)
+        </button>
+        <button type="button" data-filter="curhat"
+          class="filter-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition cursor-pointer lowercase">
+          💭 curhat (<span id="countCurhat">0</span>)
+        </button>
+      </div>
+
+      <div class="relative w-full md:w-72">
+        <input type="text" id="searchInput" placeholder="cari isi, tujuan, pengirim, balasan..."
+          class="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition lowercase">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+        <button type="button" id="clearSearchBtn" onclick="clearSearch()"
+          class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm cursor-pointer">
+          &times;
+        </button>
+      </div>
+    </section>
+
+    <!-- Grid Kartu Surat -->
+    <section id="cardsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+      <!-- Dirender lewat JavaScript -->
+    </section>
+
+    <!-- Empty State Bersih (Awalnya Kosong) -->
+    <section id="emptyState" class="text-center py-16 px-4 bg-white rounded-2xl border border-slate-200/80">
+      <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mx-auto mb-3">
+        ✉️
+      </div>
+      <h3 id="emptyTitle" class="font-bold text-base text-slate-800 lowercase">belum ada surat masuk</h3>
+      <p id="emptySubtitle" class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto lowercase">
+        papan surat al-khairiyah 2 siang masih kosong. jadilah murid pertama yang mengirim menfess, ide sekolah, atau curhat!
+      </p>
+      <div class="mt-5 flex items-center justify-center gap-2">
+        <button type="button" id="emptyActionBtn" onclick="togglePostModal(true)"
+          class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer lowercase">
+          + kirim surat pertama
+        </button>
+        <button type="button" id="emptyResetBtn" onclick="resetFilters()"
+          class="hidden px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition cursor-pointer lowercase">
+          tampilkan semua surat
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/80 bg-white/60 py-5 px-4 text-center text-xs text-slate-500 lowercase">
+    <p class="font-semibold text-slate-700">ruang suara murid • al-khairiyah 2 siang</p>
+    <p class="text-[11px] text-slate-400 mt-0.5">saling jaga adab & semangat belajar bersama 💙</p>
+  </footer>
+
+  <!-- Modal Form Kirim Surat Baru -->
+  <div id="postModal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 animate-pop-in my-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="font-bold text-lg text-slate-900 lowercase">kirim surat baru</h3>
+          <p class="text-xs text-blue-600 font-medium lowercase">al-khairiyah 2 siang</p>
+        </div>
+        <button type="button" onclick="togglePostModal(false)"
+          class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 text-xl flex items-center justify-center cursor-pointer">
+          &times;
+        </button>
+      </div>
+
+      <form id="postForm" class="space-y-4">
+        <!-- Kategori -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5 lowercase">kategori</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="category" value="menfess" class="peer sr-only" checked>
+              <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700 transition lowercase">
+                💌 menfess
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="category" value="ide" class="peer sr-only">
+              <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700 transition lowercase">
+                💡 ide sekolah
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="category" value="curhat" class="peer sr-only">
+              <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700 transition lowercase">
+                💭 curhat
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Dari & Untuk -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="senderInput" class="block text-xs font-semibold text-slate-600 mb-1 lowercase">
+              dari <span class="font-normal text-slate-400">(opsional)</span>
+            </label>
+            <input type="text" id="senderInput" maxlength="35" placeholder="anonim"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 lowercase">
+          </div>
+          <div>
+            <label for="targetInput" class="block text-xs font-semibold text-slate-600 mb-1 lowercase">
+              untuk <span class="text-red-500">*</span>
+            </label>
+            <input type="text" id="targetInput" maxlength="45" placeholder="contoh: osis / teman kelas" required
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 lowercase">
+          </div>
+        </div>
+
+        <!-- Isi Surat -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="messageInput" class="block text-xs font-semibold text-slate-600 lowercase">
+              isi surat atau ide <span class="text-red-500">*</span>
+            </label>
+            <span id="charCount" class="text-[11px] text-slate-400">0/300</span>
+          </div>
+          <textarea id="messageInput" rows="4" maxlength="300" placeholder="tulis dengan bahasa yang sopan..." required
+            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 resize-none lowercase"></textarea>
+        </div>
+
+        <!-- Nuansa Warna Kartu -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5 lowercase">nuansa kartu</label>
+          <div class="flex items-center gap-3">
+            <label class="cursor-pointer" title="blue">
+              <input type="radio" name="theme" value="blue" class="peer sr-only" checked>
+              <span class="block w-7 h-7 rounded-full bg-blue-100 border-2 border-blue-200 peer-checked:border-blue-600 peer-checked:scale-110 transition"></span>
+            </label>
+            <label class="cursor-pointer" title="sky">
+              <input type="radio" name="theme" value="sky" class="peer sr-only">
+              <span class="block w-7 h-7 rounded-full bg-sky-100 border-2 border-sky-200 peer-checked:border-sky-600 peer-checked:scale-110 transition"></span>
+            </label>
+            <label class="cursor-pointer" title="indigo">
+              <input type="radio" name="theme" value="indigo" class="peer sr-only">
+              <span class="block w-7 h-7 rounded-full bg-indigo-100 border-2 border-indigo-200 peer-checked:border-indigo-600 peer-checked:scale-110 transition"></span>
+            </label>
+            <label class="cursor-pointer" title="white">
+              <input type="radio" name="theme" value="white" class="peer sr-only">
+              <span class="block w-7 h-7 rounded-full bg-white border-2 border-slate-200 peer-checked:border-slate-700 peer-checked:scale-110 transition"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="togglePostModal(false)"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer lowercase">
+            batal
+          </button>
+          <button type="submit"
+            class="px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm cursor-pointer lowercase">
+            kirim surat
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Verifikasi Admin (Tanpa clue / petunjuk password sama sekali) -->
+  <div id="adminModal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-6 shadow-xl border border-slate-100 animate-pop-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-sm text-slate-900 lowercase">akses admin</h3>
+        <button type="button" onclick="toggleAdminModal(false)"
+          class="w-7 h-7 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 text-lg flex items-center justify-center cursor-pointer">
+          &times;
+        </button>
+      </div>
+      <form id="adminLoginForm" class="space-y-3">
+        <input type="password" id="adminPinInput" placeholder="••••••••" autocomplete="off" required
+          class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+        <p id="pinError" class="hidden text-xs font-medium text-red-600 bg-red-50 px-3 py-2 rounded-lg lowercase">
+          akses ditolak.
+        </p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="toggleAdminModal(false)"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer lowercase">
+            batal
+          </button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs cursor-pointer lowercase">
+            masuk
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase Cloud Real-Time Module -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Kode akses admin pribadi (tidak ditampilkan di UI)
+    const ADMIN_SECRET = 'alkhairiyah2';
+    const LOCAL_FALLBACK_KEY = 'alkhairiyah2_cloud_fallback_v1';
+    const LIKED_IDS_KEY = 'alkhairiyah2_liked_ids_v1';
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let publicPostsRef = null;
+    let isCloudConnected = false;
+
+    // State Aplikasi
+    let posts = [];
+    let likedPostIds = new Set(JSON.parse(localStorage.getItem(LIKED_IDS_KEY) || '[]'));
+    let openCommentIds = new Set();
+    let isAdmin = false;
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let pendingDeleteId = null;
+
+    const themeClasses = {
+      blue: 'bg-blue-50/95 border-blue-200/80',
+      sky: 'bg-sky-50/95 border-sky-200/80',
+      indigo: 'bg-indigo-50/95 border-indigo-200/80',
+      white: 'bg-white border-slate-200/90'
+    };
+
+    const categoryBadges = {
+      menfess: { label: '💌 menfess', style: 'bg-pink-100 text-pink-700' },
+      ide: { label: '💡 ide sekolah', style: 'bg-amber-100 text-amber-800' },
+      curhat: { label: '💭 curhat', style: 'bg-blue-100 text-blue-700' }
+    };
+
+    // Escape HTML agar aman dari XSS
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>'"]/g, tag => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        "'": '&#39;',
+        '"': '&quot;'
+      }[tag]));
+    }
+
+    // Format waktu relatif
+    function formatTimeAgo(timestamp) {
+      if (!timestamp) return 'baru saja';
+      const diffSec = Math.max(0, Math.floor((Date.now() - Number(timestamp)) / 1000));
+      if (diffSec < 60) return 'baru saja';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin} mnt lalu`;
+      const diffHour = Math.floor(diffMin / 60);
+      if (diffHour < 24) return `${diffHour} jam lalu`;
+      const diffDay = Math.floor(diffHour / 24);
+      if (diffDay < 7) return `${diffDay} hari lalu`;
+      return new Date(Number(timestamp)).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    }
+
+    // Toast Notification
+    function showToast(message, icon = '✨') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto flex items-center gap-2 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg border border-slate-700 animate-pop-in lowercase';
+      toast.innerHTML = `<span>${icon}</span><span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2500);
+    }
+
+    // Update indikator status koneksi cloud
+    function updateSyncStatus(mode) {
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      if (mode === 'cloud') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        text.textContent = 'cloud aktif';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-sky-500';
+        text.textContent = 'siap pakai';
+      }
+    }
+
+    // Simpan ID surat yang sudah di-like oleh perangkat ini
+    function persistLikedIds() {
+      try {
+        localStorage.setItem(LIKED_IDS_KEY, JSON.stringify(Array.from(likedPostIds)));
+      } catch (err) {
+        console.error('Gagal menyimpan status dukungan:', err);
+      }
+    }
+
+    // Fallback penyimpanan lokal jika cloud belum aktif atau gagal terhubung
+    function loadFallbackPosts() {
+      try {
+        const raw = localStorage.getItem(LOCAL_FALLBACK_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            posts = parsed.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Gagal membaca data lokal:', err);
+      }
+      posts = [];
+    }
+
+    function saveFallbackPosts() {
+      try {
+        localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(posts));
+      } catch (err) {
+        console.error('Gagal menyimpan data lokal:', err);
+      }
+    }
+
+    // Inisialisasi Firebase Cloud Real-Time
+    async function initCloudStorage() {
+      const firebaseConfig = {
+        apiKey: "AIzaSyAE8jwrAMWsuADMjl_SX-5f-C9xVLkzQZw",
+        authDomain: "ruang-suara-murid.firebaseapp.com",
+        projectId: "ruang-suara-murid",
+        storageBucket: "ruang-suara-murid.firebasestorage.app",
+        messagingSenderId: "790501818721",
+        appId: "1:790501818721:web:cb1ceebf8e6baee30f4520"
+      };
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        await signInAnonymously(auth);
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (!user) return;
+
+          isCloudConnected = true;
+          updateSyncStatus('cloud');
+
+          publicPostsRef = collection(db, 'surat_murid');
+
+          onSnapshot(
+            publicPostsRef,
+            (snapshot) => {
+              const cloudPosts = [];
+              snapshot.forEach((docSnap) => {
+                const data = docSnap.data();
+                cloudPosts.push({
+                  id: docSnap.id,
+                  category: data.category || 'menfess',
+                  sender: data.sender || 'anonim',
+                  target: data.target || '',
+                  message: data.message || '',
+                  theme: data.theme || 'blue',
+                  likes: Number(data.likes || 0),
+                  createdAt: Number(data.createdAt || Date.now()),
+                  adminReply: data.adminReply || '',
+                  comments: Array.isArray(data.comments) ? data.comments : []
+                });
+              });
+
+              posts = cloudPosts.sort((a, b) => b.createdAt - a.createdAt);
+              renderPosts();
+            },
+            (err) => {
+              console.error('Kesalahan sinkronisasi real-time:', err);
+              isCloudConnected = false;
+              updateSyncStatus('local');
+              loadFallbackPosts();
+              renderPosts();
+            }
+          );
+        });
+      } catch (err) {
+        console.error('Gagal menginisialisasi cloud:', err);
+        isCloudConnected = false;
+        updateSyncStatus('local');
+        loadFallbackPosts();
+        renderPosts();
+      }
+    }
+
+    // Operasi CRUD pada Cloud atau Fallback
+    async function createSuratInStore(newPost) {
+      if (isCloudConnected && currentUser && publicPostsRef) {
+        try {
+          const docRef = doc(publicPostsRef, newPost.id);
+          await setDoc(docRef, {
+            category: newPost.category,
+            sender: newPost.sender,
+            target: newPost.target,
+            message: newPost.message,
+            theme: newPost.theme,
+            likes: newPost.likes,
+            createdAt: newPost.createdAt,
+            adminReply: newPost.adminReply,
+            comments: newPost.comments
+          });
+          return;
+        } catch (err) {
+          console.error('Gagal mengirim surat ke cloud:', err);
+          showToast('gagal terhubung ke cloud, simpan sementara', '⚠️');
+        }
+      }
+      posts.unshift(newPost);
+      saveFallbackPosts();
+      renderPosts();
+    }
+
+    async function updateSuratInStore(id, patchData) {
+      const targetPost = posts.find(p => p.id === id);
+      if (!targetPost) return;
+
+      if (isCloudConnected && currentUser && publicPostsRef) {
+        try {
+          const docRef = doc(publicPostsRef, id);
+          await updateDoc(docRef, patchData);
+          return;
+        } catch (err) {
+          console.error('Gagal memperbarui surat di cloud:', err);
+          showToast('gagal menyimpan perubahan ke cloud', '⚠️');
+        }
+      }
+      Object.assign(targetPost, patchData);
+      saveFallbackPosts();
+      renderPosts();
+    }
+
+    async function deleteSuratFromStore(id) {
+      if (isCloudConnected && currentUser && publicPostsRef) {
+        try {
+          const docRef = doc(publicPostsRef, id);
+          await deleteDoc(docRef);
+          return;
+        } catch (err) {
+          console.error('Gagal menghapus surat dari cloud:', err);
+          showToast('gagal menghapus dari cloud', '⚠️');
+        }
+      }
+      posts = posts.filter(p => p.id !== id);
+      saveFallbackPosts();
+      renderPosts();
+    }
+
+    // Update UI Mode Admin
+    function updateAdminUI() {
+      const banner = document.getElementById('adminBanner');
+      const btn = document.getElementById('adminToggleBtn');
+
+      if (isAdmin) {
+        banner.classList.remove('hidden');
+        btn.classList.remove('bg-transparent', 'hover:bg-slate-100', 'text-slate-300', 'hover:text-slate-500');
+        btn.classList.add('bg-emerald-100', 'hover:bg-emerald-200', 'text-emerald-700');
+      } else {
+        banner.classList.add('hidden');
+        btn.classList.add('bg-transparent', 'hover:bg-slate-100', 'text-slate-300', 'hover:text-slate-500');
+        btn.classList.remove('bg-emerald-100', 'hover:bg-emerald-200', 'text-emerald-700');
+      }
+      renderPosts();
+    }
+
+    // Update jumlah surat tiap kategori
+    function updateCategoryCounts() {
+      document.getElementById('countAll').textContent = posts.length;
+      document.getElementById('countMenfess').textContent = posts.filter(p => p.category === 'menfess').length;
+      document.getElementById('countIde').textContent = posts.filter(p => p.category === 'ide').length;
+      document.getElementById('countCurhat').textContent = posts.filter(p => p.category === 'curhat').length;
+    }
+
+    // Render Kartu Surat
+    function renderPosts() {
+      updateCategoryCounts();
+      const container = document.getElementById('cardsContainer');
+      const emptyState = document.getElementById('emptyState');
+      const emptyTitle = document.getElementById('emptyTitle');
+      const emptySubtitle = document.getElementById('emptySubtitle');
+      const emptyActionBtn = document.getElementById('emptyActionBtn');
+      const emptyResetBtn = document.getElementById('emptyResetBtn');
+
+      const filtered = posts.filter(post => {
+        const matchesFilter = currentFilter === 'all' || post.category === currentFilter;
+        const q = searchQuery.toLowerCase().trim();
+        const matchesSearch = !q ||
+          (post.message && post.message.toLowerCase().includes(q)) ||
+          (post.target && post.target.toLowerCase().includes(q)) ||
+          (post.sender && post.sender.toLowerCase().includes(q)) ||
+          (post.adminReply && post.adminReply.toLowerCase().includes(q));
+        return matchesFilter && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+
+        if (posts.length === 0) {
+          emptyTitle.textContent = 'belum ada surat masuk';
+          emptySubtitle.textContent = 'papan surat al-khairiyah 2 siang masih kosong. jadilah murid pertama yang mengirim menfess, ide sekolah, atau curhat!';
+          emptyActionBtn.classList.remove('hidden');
+          emptyResetBtn.classList.add('hidden');
+        } else {
+          emptyTitle.textContent = 'tidak ada surat yang cocok';
+          emptySubtitle.textContent = 'coba kata kunci lain atau tampilkan semua kategori surat.';
+          emptyActionBtn.classList.add('hidden');
+          emptyResetBtn.classList.remove('hidden');
+        }
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      container.innerHTML = filtered.map(post => {
+        const badge = categoryBadges[post.category] || categoryBadges.menfess;
+        const cardStyle = themeClasses[post.theme] || themeClasses.white;
+        const isLiked = likedPostIds.has(post.id);
+        const comments = Array.isArray(post.comments) ? post.comments : [];
+        const isCommentOpen = openCommentIds.has(post.id);
+
+        return `
+          <article class="${cardStyle} border rounded-2xl p-5 flex flex-col justify-between card-hover animate-pop-in">
+            <div>
+              <!-- Header Kartu -->
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${badge.style} lowercase">
+                  ${badge.label}
+                </span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400 lowercase">${formatTimeAgo(post.createdAt)}</span>
+                  ${isAdmin ? `
+                    <button type="button" onclick="window.openDeleteModal('${escapeHTML(post.id)}')" title="hapus surat"
+                      class="text-[11px] font-semibold text-red-600 hover:text-white bg-red-50 hover:bg-red-600 px-2 py-0.5 rounded-lg border border-red-200/70 transition cursor-pointer lowercase">
+                      hapus
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Tujuan & Pengirim -->
+              <div class="mb-3 bg-white/70 rounded-xl p-2.5 border border-black/5 text-xs text-slate-600 space-y-0.5 lowercase">
+                <p class="truncate"><span class="text-slate-400">untuk:</span> <strong class="font-semibold text-slate-800">${escapeHTML(post.target)}</strong></p>
+                <p class="truncate"><span class="text-slate-400">dari:</span> <span class="font-medium text-slate-700">${escapeHTML(post.sender || 'anonim')}</span></p>
+              </div>
+
+              <!-- Isi Surat -->
+              <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-line break-words mb-3.5 lowercase">
+                "${escapeHTML(post.message)}"
+              </p>
+
+              <!-- Jawaban Resmi Admin -->
+              ${post.adminReply ? `
+                <div class="mb-3.5 bg-blue-600/10 border border-blue-500/25 rounded-xl p-3">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-600 text-white lowercase">
+                      ✓ jawaban resmi admin
+                    </span>
+                    <span class="text-[10px] font-medium text-blue-700 lowercase">al-khairiyah 2 siang</span>
+                  </div>
+                  <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line lowercase">${escapeHTML(post.adminReply)}</p>
+                </div>
+              ` : ''}
+
+              <!-- Form Jawab Khusus Admin (Hanya muncul saat mode admin aktif) -->
+              ${isAdmin ? `
+                <form onsubmit="window.saveAdminReply(event, '${escapeHTML(post.id)}')" class="mb-3.5 bg-white/95 border border-blue-300 rounded-xl p-2.5 space-y-2 shadow-2xs">
+                  <label class="block text-[11px] font-bold text-blue-700 lowercase">
+                    ${post.adminReply ? '✏️ edit ✓ jawaban resmi admin:' : '✍️ tulis ✓ jawaban resmi admin:'}
+                  </label>
+                  <textarea id="admin-reply-input-${escapeHTML(post.id)}" rows="2" placeholder="tulis jawaban resmi untuk murid ini..."
+                    class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-blue-500 resize-none lowercase">${escapeHTML(post.adminReply || '')}</textarea>
+                  <div class="flex items-center justify-between gap-2">
+                    ${post.adminReply ? `
+                      <button type="button" onclick="window.clearAdminReply('${escapeHTML(post.id)}')" class="text-[11px] text-slate-400 hover:text-red-500 cursor-pointer lowercase">
+                        hapus jawaban
+                      </button>
+                    ` : '<span></span>'}
+                    <button type="submit" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer lowercase">
+                      simpan jawaban
+                    </button>
+                  </div>
+                </form>
+              ` : ''}
+            </div>
+
+            <!-- Footer Kartu: Dukungan & Komentar -->
+            <div>
+              <div class="pt-3 border-t border-slate-200/70 flex items-center justify-between text-xs text-slate-500">
+                <button type="button" onclick="window.toggleLike('${escapeHTML(post.id)}')"
+                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-white/80 hover:text-blue-600 transition cursor-pointer ${isLiked ? 'text-blue-600 font-bold bg-white/80' : ''}">
+                  <span>${isLiked ? '💙' : '🤍'}</span>
+                  <span>${post.likes || 0} dukungan</span>
+                </button>
+
+                <button type="button" onclick="window.toggleCommentSection('${escapeHTML(post.id)}')"
+                  class="flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white/80 hover:text-blue-600 transition cursor-pointer lowercase ${isCommentOpen ? 'text-blue-600 font-semibold bg-white/80' : ''}">
+                  <span>💬 ${comments.length} komentar</span>
+                </button>
+              </div>
+
+              <!-- Komentar -->
+              <div id="comments-${escapeHTML(post.id)}" class="${isCommentOpen ? '' : 'hidden'} mt-3 pt-3 border-t border-slate-200/70 space-y-2.5">
+                <div class="space-y-2 max-h-36 overflow-y-auto pr-1">
+                  ${comments.length === 0
+                    ? '<p class="text-xs text-slate-400 italic text-center py-1 lowercase">belum ada komentar.</p>'
+                    : comments.map(c => `
+                        <div class="bg-white/85 rounded-xl p-2.5 text-xs border border-slate-100">
+                          <span class="font-semibold text-slate-800 lowercase">${escapeHTML(c.author)}:</span>
+                          <span class="text-slate-600 lowercase">${escapeHTML(c.text)}</span>
+                        </div>
+                      `).join('')
+                  }
+                </div>
+                <form onsubmit="window.addComment(event, '${escapeHTML(post.id)}')" class="flex gap-1.5">
+                  <input type="text" id="comment-input-${escapeHTML(post.id)}" maxlength="140" placeholder="tulis komentar..."
+                    class="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-blue-500 lowercase">
+                  <button type="submit" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold cursor-pointer lowercase">
+                    kirim
+                  </button>
+                </form>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // --- Exposed Global Handlers untuk HTML inline events ---
+    window.togglePostModal = function(show) {
+      const modal = document.getElementById('postModal');
+      modal.classList.toggle('hidden', !show);
+      modal.classList.toggle('flex', show);
+      if (show) {
+        setTimeout(() => document.getElementById('targetInput').focus(), 80);
+      }
+    };
+
+    window.toggleAdminModal = function(show) {
+      const modal = document.getElementById('adminModal');
+      const error = document.getElementById('pinError');
+      const input = document.getElementById('adminPinInput');
+      error.classList.add('hidden');
+      if (show) input.value = '';
+      modal.classList.toggle('hidden', !show);
+      modal.classList.toggle('flex', show);
+      if (show) setTimeout(() => input.focus(), 80);
+    };
+
+    window.handleAdminClick = function() {
+      if (isAdmin) {
+        window.logoutAdmin();
+      } else {
+        window.toggleAdminModal(true);
+      }
+    };
+
+    window.logoutAdmin = function() {
+      isAdmin = false;
+      updateAdminUI();
+      showToast('keluar dari mode admin', '👋');
+    };
+
+    window.openDeleteModal = function(id) {
+      if (!isAdmin) return;
+      pendingDeleteId = id;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeDeleteModal = function() {
+      pendingDeleteId = null;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.saveAdminReply = async function(event, id) {
+      event.preventDefault();
+      if (!isAdmin) return;
+      const input = document.getElementById(`admin-reply-input-${id}`);
+      const replyText = input.value.trim();
+      await updateSuratInStore(id, { adminReply: replyText });
+      showToast('jawaban resmi admin tersimpan', '✅');
+    };
+
+    window.clearAdminReply = async function(id) {
+      if (!isAdmin) return;
+      await updateSuratInStore(id, { adminReply: '' });
+      showToast('jawaban admin dihapus', '🧹');
+    };
+
+    window.toggleLike = async function(id) {
+      const post = posts.find(p => p.id === id);
+      if (!post) return;
+      const alreadyLiked = likedPostIds.has(id);
+      const nextLikes = alreadyLiked
+        ? Math.max(0, (post.likes || 0) - 1)
+        : (post.likes || 0) + 1;
+
+      if (alreadyLiked) {
+        likedPostIds.delete(id);
+      } else {
+        likedPostIds.add(id);
+      }
+      persistLikedIds();
+      await updateSuratInStore(id, { likes: nextLikes });
+    };
+
+    window.toggleCommentSection = function(id) {
+      if (openCommentIds.has(id)) {
+        openCommentIds.delete(id);
+      } else {
+        openCommentIds.add(id);
+      }
+      renderPosts();
+    };
+
+    window.addComment = async function(event, id) {
+      event.preventDefault();
+      const input = document.getElementById(`comment-input-${id}`);
+      const text = input.value.trim();
+      if (!text) return;
+
+      const post = posts.find(p => p.id === id);
+      if (!post) return;
+
+      const updatedComments = Array.isArray(post.comments) ? [...post.comments] : [];
+      updatedComments.push({
+        author: isAdmin ? 'admin' : 'murid al-khairiyah',
+        text
+      });
+
+      openCommentIds.add(id);
+      await updateSuratInStore(id, { comments: updatedComments });
+      showToast('komentar terkirim', '💬');
+    };
+
+    window.clearSearch = function() {
+      const searchInput = document.getElementById('searchInput');
+      searchInput.value = '';
+      searchQuery = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      renderPosts();
+    };
+
+    window.resetFilters = function() {
+      window.clearSearch();
+      currentFilter = 'all';
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        const isAll = b.dataset.filter === 'all';
+        b.classList.toggle('bg-blue-600', isAll);
+        b.classList.toggle('text-white', isAll);
+        b.classList.toggle('shadow-xs', isAll);
+        b.classList.toggle('bg-white', !isAll);
+        b.classList.toggle('text-slate-600', !isAll);
+        b.classList.toggle('border', !isAll);
+        b.classList.toggle('border-slate-200', !isAll);
+      });
+      renderPosts();
+    };
+
+    // Event Listeners Form & UI
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+      if (!isAdmin || !pendingDeleteId) return;
+      const targetId = pendingDeleteId;
+      window.closeDeleteModal();
+      await deleteSuratFromStore(targetId);
+      showToast('surat dihapus', '🗑️');
+    });
+
+    const msgInput = document.getElementById('messageInput');
+    const charCount = document.getElementById('charCount');
+    msgInput.addEventListener('input', () => {
+      charCount.textContent = `${msgInput.value.length}/300`;
+    });
+
+    document.getElementById('postForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const category = document.querySelector('input[name="category"]:checked').value;
+      const theme = document.querySelector('input[name="theme"]:checked').value;
+      const sender = document.getElementById('senderInput').value.trim() || 'anonim';
+      const target = document.getElementById('targetInput').value.trim();
+      const message = msgInput.value.trim();
+
+      if (!target || !message) return;
+
+      const newPost = {
+        id: 'surat-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        category,
+        sender,
+        target,
+        message,
+        theme,
+        likes: 0,
+        createdAt: Date.now(),
+        adminReply: '',
+        comments: []
+      };
+
+      this.reset();
+      charCount.textContent = '0/300';
+      window.togglePostModal(false);
+      await createSuratInStore(newPost);
+      showToast('surat terkirim', '💌');
+    });
+
+    document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const enteredPin = document.getElementById('adminPinInput').value.trim();
+      if (enteredPin === ADMIN_SECRET) {
+        isAdmin = true;
+        window.toggleAdminModal(false);
+        updateAdminUI();
+        showToast('mode admin aktif', '🛡️');
+      } else {
+        document.getElementById('pinError').classList.remove('hidden');
+      }
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.classList.remove('bg-blue-600', 'text-white', 'shadow-xs');
+          b.classList.add('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+        });
+        btn.classList.remove('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+        btn.classList.add('bg-blue-600', 'text-white', 'shadow-xs');
+
+        currentFilter = btn.dataset.filter;
+        renderPosts();
+      });
+    });
+
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      clearSearchBtn.classList.toggle('hidden', !searchQuery);
+      renderPosts();
+    });
+
+    ['postModal', 'adminModal', 'deleteModal'].forEach(modalId => {
+      const el = document.getElementById(modalId);
+      el.addEventListener('click', (e) => {
+        if (e.target === el) {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+    });
+
+    // Jalankan inisialisasi
+    renderPosts();
+    initCloudStorage();
+  </script>
+</body>
+</html>
+      
